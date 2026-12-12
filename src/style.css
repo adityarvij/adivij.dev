@@ -1,0 +1,53 @@
+:root {
+  --ink: #e9e2cf;
+  --dim: #8a8473;
+  --accent: #ffb86b;
+  --bg: #07080b;
+  font-family: 'DotGothic16', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+#app canvas { display: block; }
+#css-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+
+#loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  letter-spacing: 0.2em;
+  color: var(--dim);
+  background: var(--bg);
+  transition: opacity 0.6s ease;
+  z-index: 10;
+}
+#loading.done { opacity: 0; pointer-events: none; }
+
+#nav {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  display: flex;
+  gap: 24px;
+  z-index: 7;
+}
+#nav[hidden], #nav [hidden] { display: none; }
+#back {
+  font: inherit;
+  font-size: 14px;
+  color: var(--dim);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+}
+#back:hover, #back:focus-visible { color: var(--ink); outline: none; }
