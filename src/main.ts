@@ -17,6 +17,9 @@ const webgl = (() => {
   }
 })();
 
+// phones and tablets get a quiet nudge toward the full desk
+if (touch || small) document.getElementById('best-viewed')!.hidden = false;
+
 const want3d = params.has('3d') || (!params.has('2d') && !touch && !small && !reduceMotion && webgl);
 document.documentElement.dataset.mode = want3d ? '3d' : '2d';
 
