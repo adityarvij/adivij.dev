@@ -7,33 +7,6 @@ export const hasBooted = () => {
   try { return localStorage.getItem(BOOTED_KEY) === '1'; } catch { return false; }
 };
 
-/** A soft, original startup chord (C major, lightly staggered). Quiet on purpose. */
-function chime() {
-  try {
-    const ctx = new AudioContext();
-    const now = ctx.currentTime;
-    const master = ctx.createGain();
-    master.gain.value = 0.05;
-    master.connect(ctx.destination);
-    [261.63, 329.63, 392.0, 523.25].forEach((f, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = i % 2 ? 'triangle' : 'sine';
-      osc.frequency.value = f;
-      const g = ctx.createGain();
-      const t0 = now + i * 0.035;
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(1, t0 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + 2.4);
-      osc.connect(g).connect(master);
-      osc.start(t0);
-      osc.stop(t0 + 2.5);
-    });
-    setTimeout(() => void ctx.close(), 3000);
-  } catch {
-    /* no audio: boot silently */
-  }
-}
-
 /**
  * Startup screen over the desktop: a welcome box, a progress bar and a row of
  * icons popping in. Click or press any key to skip. Remembered after the first run.
@@ -44,12 +17,11 @@ export function showBoot(root: HTMLElement) {
   overlay.innerHTML = `
     <div class="os-welcome">
       ${icon('hd')}
-      <strong>welcome to adi's desk</strong>
+      <strong>welcome to adivij.dev</strong>
       <div class="os-progress"><div></div></div>
     </div>
     <div class="os-ext"></div>`;
   root.append(overlay);
-  chime();
 
   const bar = overlay.querySelector<HTMLElement>('.os-progress div')!;
   const ext = overlay.querySelector<HTMLElement>('.os-ext')!;
