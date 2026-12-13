@@ -43,6 +43,45 @@ export function woodTexture() {
   });
 }
 
+/** Warm walnut veneer for the speaker cabinets: lighter than the desk, with fine grain. */
+export function walnutTexture() {
+  return canvasTexture(512, 256, (c, w, h) => {
+    const r = rng(11);
+    c.fillStyle = '#6a4127';
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 140; i++) {
+      const y = r() * h;
+      c.strokeStyle = r() > 0.45 ? `rgba(30,14,6,${r() * 0.4})` : `rgba(170,110,65,${r() * 0.2})`;
+      c.lineWidth = 0.4 + r() * 1.6;
+      c.beginPath();
+      c.moveTo(0, y);
+      for (let x = 0; x <= w; x += 32) c.lineTo(x, y + Math.sin(x * 0.01 + i * 0.7) * 3 + (r() - 0.5));
+      c.stroke();
+    }
+  });
+}
+
+/** Woven grille cloth: a tight tan-brown weave with faint vertical ribs. */
+export function grilleTexture() {
+  return canvasTexture(256, 384, (c, w, h) => {
+    const r = rng(5);
+    c.fillStyle = '#4a3a2b';
+    c.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      c.fillStyle = `rgba(150,120,85,${0.18 + r() * 0.08})`;
+      c.fillRect(0, y, w, 1);
+    }
+    for (let x = 0; x < w; x += 2) {
+      c.fillStyle = `rgba(20,14,8,${0.15 + r() * 0.08})`;
+      c.fillRect(x, 0, 1, h);
+    }
+    for (let x = 6; x < w; x += 14) {
+      c.fillStyle = 'rgba(10,6,3,0.22)';
+      c.fillRect(x, 0, 3, h);
+    }
+  });
+}
+
 export function wallTexture() {
   return canvasTexture(512, 512, (c, w, h) => {
     const r = rng(3);
