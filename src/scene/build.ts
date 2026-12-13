@@ -20,6 +20,8 @@ export interface Interactive {
   materials: THREE.MeshStandardMaterial[];
   /** If set, clicking runs this instead of moving the camera. */
   onClick?: () => void;
+  /** Extra highlight for parts the emissive glow can't reach (e.g. the lamp's bulb). */
+  onHover?: (on: boolean) => void;
 }
 
 const BEIGE = '#d8cfb6';
@@ -291,40 +293,36 @@ export function buildScene() {
   }
   scene.add(resume);
 
-  // Projects: notebook with a sticky-note pad and a pencil
-  const notebook = new THREE.Group();
-  notebook.position.set(-0.4, DESK_Y, -0.15);
-  notebook.rotation.y = 0.25;
-  {
-    const cover = std('#7a2f24', 0.7);
-    const book = box(0.15, 0.016, 0.21, faces(cover, 2, std('#ffffff', 0.7, { map: T.notebookTexture() })));
-    book.position.y = 0.008;
-    notebook.add(book);
-    const padMat = std('#f3d65a', 0.9);
-    const pad = box(0.075, 0.012, 0.075, faces(padMat, 2, std('#ffffff', 0.9, { map: T.stickyTexture('AV-003\nship it') })));
-    pad.position.set(0.07, 0.022, 0.08);
-    pad.rotation.y = -0.4;
-    notebook.add(pad);
-    const pencil = rod(new THREE.Vector3(-0.06, 0.02, 0.12), new THREE.Vector3(0.05, 0.02, 0.16), 0.004, std('#d9a632', 0.6));
-    notebook.add(pencil);
-  }
-  scene.add(notebook);
-
-  // Music: two CD cases
-  const cds = new THREE.Group();
-  cds.position.set(0.63, DESK_Y, -0.17);
-  cds.rotation.y = 0.3;
-  {
+  // CD cases wearing real album covers from public/music (decor)
+  const coverLoader = new THREE.TextureLoader();
+  const cdStack = (covers: string[], x: number, z: number, rotY: number) => {
+    const g = new THREE.Group();
+    g.position.set(x, DESK_Y, z);
+    g.rotation.y = rotY;
     const plastic = std('#1a1a1c', 0.3);
-    const covers = [T.cdCoverTexture('#3a1f4a', '#b8402e', 'MIXTAPE 02'), T.cdCoverTexture('#103040', '#9effc5', 'ADI · TRACKS')];
-    covers.forEach((tex, i) => {
-      const cd = box(0.142, 0.01, 0.125, faces(plastic, 2, std('#ffffff', 0.25, { map: tex })));
-      cd.position.set(i * 0.008, 0.005 + i * 0.0105, -i * 0.006);
-      cd.rotation.y = i * -0.18;
-      cds.add(cd);
+    const jitter = [[0, 0, 0], [0.006, -0.004, -0.12], [-0.004, 0.005, 0.09], [0.005, 0.002, -0.06]];
+    covers.forEach((name, i) => {
+      const tex = coverLoader.load(`/music/${name}.jpg`);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      const cd = new THREE.Group();
+      cd.add(box(0.142, 0.01, 0.125, plastic));
+      const cover = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.12), std('#ffffff', 0.35, { map: tex }));
+      cover.rotation.x = -Math.PI / 2;
+      cover.position.set(0.008, 0.0052, 0); // the spine sits on the left
+      cd.add(cover);
+      const [jx, jz, jr] = jitter[i % jitter.length];
+      cd.position.set(jx, 0.005 + i * 0.0102, jz);
+      cd.rotation.y = jr;
+      g.add(cd);
     });
-  }
-  scene.add(cds);
+    scene.add(g);
+    return g;
+  };
+  // left of the Mac, where the notebook used to be
+  cdStack(['gourmet', 'the-cure', 'sedition', 'slime-season'], -0.4, -0.15, 0.25);
+  // right side of the desk
+  cdStack(['pain', 'electric-feel'], 0.63, -0.17, 0.3);
 
   // MIDI keyboard: Adi's own tracks
   const midi = new THREE.Group();
@@ -430,7 +428,7 @@ export function buildScene() {
   /* ---------- Register interactives ---------- */
   const register = (
     id: string, serial: string, label: string, action: string, root: THREE.Object3D,
-    view?: View, onClick?: () => void,
+    view?: View, onClick?: () => void, onHover?: (on: boolean) => void,
   ) => {
     root.userData.interactiveId = id;
     const materials = new Set<THREE.MeshStandardMaterial>();
@@ -447,7 +445,7 @@ export function buildScene() {
     const size = bb.getSize(new THREE.Vector3()).length();
     const d = Math.max(0.32, size * 1.25);
     interactives.push({
-      id, serial, label, action, root, onClick,
+      id, serial, label, action, root, onClick, onHover,
       materials: [...materials],
       view: view ?? { position: center.clone().add(new THREE.Vector3(0, d * 0.8, d * 0.6)), target: center },
     });
@@ -470,14 +468,20 @@ export function buildScene() {
   let lampOn = true;
   const lampOnColor = bulbMat.color.clone();
   const lampOffColor = new THREE.Color('#2a2622');
+  // hovering brightens the bulb (or gives an unlit bulb a warm tint)
+  const lampOnHover = lampOnColor.clone().multiplyScalar(1.35);
+  const lampOffHover = new THREE.Color('#8a6a48');
   const lampLevels = { spot: lampLight.intensity, fill: lampFill.intensity };
+  let lampHovered = false;
+  const paintBulb = () =>
+    bulbMat.color.copy(lampOn ? (lampHovered ? lampOnHover : lampOnColor) : lampHovered ? lampOffHover : lampOffColor);
   register('lamp', '', 'Lamp', 'Turn the light on or off', lamp, undefined, () => {
     lampOn = !lampOn;
     lampLight.intensity = lampOn ? lampLevels.spot : 0;
     lampFill.intensity = lampOn ? lampLevels.fill : 0;
-    bulbMat.color.copy(lampOn ? lampOnColor : lampOffColor);
     shadeInnerMat.emissiveIntensity = lampOn ? 0.35 : 0;
-  });
+    paintBulb();
+  }, (on) => { lampHovered = on; paintBulb(); });
 
   const tick = (t: number) => animated.forEach((fn) => fn(t));
 

@@ -95,6 +95,7 @@ interactives.forEach((i) =>
 
 function setHighlight(item: Interactive | null, on: boolean) {
   if (!item) return;
+  item.onHover?.(on);
   item.materials.forEach((m) => {
     const base = baseEmissive.get(m)!;
     if (on) {

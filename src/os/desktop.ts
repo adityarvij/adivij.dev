@@ -1,6 +1,7 @@
 import './os.css';
 import { content } from '../content';
 import { icon, type IconName } from './icons';
+import { createMusicApp } from './music';
 
 export const SCREEN_PX = { w: 640, h: 480 };
 const MENU_H = 21;
@@ -59,6 +60,7 @@ export function createDesktop(opts: { onShutDown: () => void }) {
 
   /* ---------------- windows ---------------- */
   const windows = new Map<string, HTMLElement>();
+  const onCloseFns = new Map<string, () => void>();
   let z = 10;
   let cascade = 0;
 
@@ -68,6 +70,8 @@ export function createDesktop(opts: { onShutDown: () => void }) {
     win.style.zIndex = String(++z);
   };
   const closeWindow = (id: string) => {
+    onCloseFns.get(id)?.();
+    onCloseFns.delete(id);
     windows.get(id)?.remove();
     windows.delete(id);
     const top = topWindow();
@@ -81,6 +85,7 @@ export function createDesktop(opts: { onShutDown: () => void }) {
     body: HTMLElement,
     size: { w: number; h: number },
     info?: (string | HTMLElement)[],
+    opts: { variant?: 'metal'; onClose?: () => void } = {},
   ) {
     const existing = windows.get(id);
     if (existing) {
@@ -88,11 +93,12 @@ export function createDesktop(opts: { onShutDown: () => void }) {
       return activate(existing);
     }
 
-    const x = Math.min(20 + cascade * 20, SCREEN_PX.w - size.w - 96);
-    const y = Math.min(12 + cascade * 18, DESK_H - size.h - 8);
+    const x = Math.max(4, Math.min(20 + cascade * 20, SCREEN_PX.w - size.w - 96));
+    const y = Math.max(4, Math.min(12 + cascade * 18, DESK_H - size.h - 8));
     cascade = (cascade + 1) % 6;
 
-    const win = el('div', 'os-win');
+    const win = el('div', opts.variant === 'metal' ? 'os-win metal' : 'os-win');
+    if (opts.onClose) onCloseFns.set(id, opts.onClose);
     win.setAttribute('role', 'dialog');
     win.setAttribute('aria-label', title);
     Object.assign(win.style, { left: `${x}px`, top: `${y}px`, width: `${size.w}px`, height: `${size.h}px` });
@@ -126,10 +132,14 @@ export function createDesktop(opts: { onShutDown: () => void }) {
     }
     win.append(body);
 
-    const hbar = el('div', 'os-hbar');
-    const grow = el('div', 'os-grow');
-    hbar.append(grow);
-    win.append(hbar);
+    // classic windows get a bottom strip with a grow box; metal ones a corner grip
+    const grow = el('div', opts.variant === 'metal' ? 'os-grip' : 'os-grow');
+    if (opts.variant === 'metal') win.append(grow);
+    else {
+      const hbar = el('div', 'os-hbar');
+      hbar.append(grow);
+      win.append(hbar);
+    }
 
     win.addEventListener('pointerdown', () => activate(win));
     onDrag(tb, root, () => {
@@ -202,31 +212,8 @@ export function createDesktop(opts: { onShutDown: () => void }) {
     },
 
     music() {
-      const body = el('div', 'os-body');
-      const section = (title: string, empty: boolean) => {
-        body.append(el('h2', '', title));
-        if (empty) body.append(el('p', 'os-dim', 'coming soon'));
-      };
-      section('my tracks', content.music.mine.length === 0);
-      content.music.mine.forEach((t) => {
-        body.append(el('p', '', t.title));
-        const audio = el('audio');
-        audio.controls = true;
-        audio.src = t.src;
-        body.append(audio);
-      });
-      section('songs i like', content.music.liked.length === 0);
-      content.music.liked.forEach((t) => {
-        const f = el('iframe');
-        f.src = t.embed;
-        f.title = t.title;
-        f.width = '100%';
-        f.height = '80';
-        f.style.border = '0';
-        f.loading = 'lazy';
-        body.append(f);
-      });
-      openWindow('music', 'music', body, { w: 300, h: 220 });
+      const app = createMusicApp();
+      openWindow('music', 'music', app.element, { w: 600, h: 430 }, undefined, { variant: 'metal', onClose: app.stop });
     },
 
     contact() {
