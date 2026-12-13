@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { View } from './build';
 
 export const WIDE_VIEW: View = {
-  position: new THREE.Vector3(0.05, 1.3, 1.42),
+  position: new THREE.Vector3(0.044, 1.255, 1.24),
   target: new THREE.Vector3(0, 0.92, -0.08),
 };
 
