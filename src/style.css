@@ -67,6 +67,21 @@ html, body {
 /* the 2D desktop has its own resume icon and menu item */
 html[data-mode='2d'] #resume-link { display: none; }
 
+#best-viewed {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 11;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--dim);
+  pointer-events: none;
+  white-space: nowrap;
+}
+#best-viewed[hidden] { display: none; }
+
 /* 2D version: the desktop fills the window */
 #flat { position: fixed; inset: 0; background: #000; overflow: hidden; }
 #flat .os { position: absolute; transform-origin: 0 0; }

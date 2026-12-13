@@ -442,6 +442,31 @@ export function buildScene() {
     scene.add(mug);
   }
 
+  // A pair of vintage bookshelf speakers at the back: walnut cabinets, cloth grilles, toed in
+  {
+    const SPK = { w: 0.16, h: 0.25, d: 0.15, lift: 0.008 };
+    const walnut = std('#ffffff', 0.5, { map: T.walnutTexture() });
+    const grille = std('#ffffff', 1, { map: T.grilleTexture() });
+    const plinth = std('#1c130c', 0.8);
+    const brass = std('#c9a45c', 0.35, { metalness: 0.8 });
+    for (const [x, rotY] of [[-0.42, 0.18], [0.58, -0.18]] as const) {
+      const spk = new THREE.Group();
+      spk.position.set(x, DESK_Y, -0.38);
+      spk.rotation.y = rotY;
+      const base = box(SPK.w - 0.02, SPK.lift, SPK.d - 0.02, plinth);
+      base.position.y = SPK.lift / 2;
+      const cab = new THREE.Mesh(new RoundedBoxGeometry(SPK.w, SPK.h, SPK.d, 2, 0.006), walnut);
+      cab.position.y = SPK.lift + SPK.h / 2;
+      // cloth panel inside a thin wood frame
+      const cloth = box(SPK.w - 0.022, SPK.h - 0.022, 0.002, grille);
+      cloth.position.set(0, cab.position.y, SPK.d / 2 + 0.0005);
+      const badge = box(0.022, 0.006, 0.001, brass);
+      badge.position.set(0, SPK.lift + 0.024, SPK.d / 2 + 0.002);
+      spk.add(base, cab, cloth, badge);
+      scene.add(spk);
+    }
+  }
+
   /* ---------- Lights ---------- */
   scene.add(new THREE.HemisphereLight('#3a4566', '#1a120c', 1.0));
 
