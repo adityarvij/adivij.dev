@@ -320,7 +320,7 @@ export function buildScene() {
     return g;
   };
   // left of the Mac, where the notebook used to be
-  cdStack(['gourmet', 'the-cure', 'sedition', 'bling-slime-vol-1'], -0.4, -0.15, 0.25);
+  cdStack(['gourmet', 'the-cure', 'sedition', 'slime-season'], -0.4, -0.15, 0.25);
   // right side of the desk
   cdStack(['pain', 'electric-feel'], 0.63, -0.17, 0.3);
 
