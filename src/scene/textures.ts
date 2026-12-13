@@ -94,16 +94,6 @@ export function nightWindowTexture() {
   });
 }
 
-export function stickyTexture(text: string) {
-  return canvasTexture(128, 128, (c, w, h) => {
-    c.fillStyle = '#f3d65a';
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = '#3a3320';
-    c.font = `18px ${FONT}`;
-    text.split('\n').forEach((l, i) => c.fillText(l, 12, 34 + i * 24));
-  });
-}
-
 export function cardTexture() {
   return canvasTexture(356, 204, (c, w, h) => {
     c.fillStyle = '#f2ecdc';
@@ -177,4 +167,79 @@ export function desktopTexture() {
     c.fillStyle = v;
     c.fillRect(0, 0, w, h);
   });
+}
+
+/** Soft round dot for the glow-in-the-dark stars. */
+export function starSprite() {
+  return canvasTexture(64, 64, (c, w, h) => {
+    const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.35, 'rgba(255,255,255,0.8)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  });
+}
+
+/** Idle screensaver for the Mac: winged floppy disks drifting across a starry black screen. */
+export class Screensaver {
+  readonly texture: THREE.CanvasTexture;
+  private c: CanvasRenderingContext2D;
+  private w = 320;
+  private h = 240;
+  private t = 0;
+  private flyers: { x: number; y: number; v: number; phase: number; hue: string }[] = [];
+  private stars: { x: number; y: number; p: number }[] = [];
+
+  constructor() {
+    const canvas = document.createElement('canvas');
+    canvas.width = this.w;
+    canvas.height = this.h;
+    this.c = canvas.getContext('2d')!;
+    this.texture = new THREE.CanvasTexture(canvas);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    const r = rng(5);
+    const hues = ['#ccccff', '#ffd27a', '#9fe3b0', '#ff9f8f'];
+    for (let i = 0; i < 7; i++) {
+      this.flyers.push({ x: r() * this.w * 1.4, y: r() * this.h * 1.4 - this.h * 0.4, v: 18 + r() * 14, phase: r() * 6, hue: hues[i % hues.length] });
+    }
+    for (let i = 0; i < 40; i++) this.stars.push({ x: r() * this.w, y: r() * this.h, p: r() * 6 });
+  }
+
+  update(dt: number) {
+    this.t += dt;
+    const { c, w, h, t } = this;
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, w, h);
+    for (const s of this.stars) {
+      c.fillStyle = `rgba(255,255,255,${0.25 + 0.25 * Math.sin(t * 2 + s.p)})`;
+      c.fillRect(s.x, s.y, 1, 1);
+    }
+    for (const f of this.flyers) {
+      // drift down-left, wrap around
+      f.x -= f.v * dt;
+      f.y += f.v * 0.55 * dt;
+      if (f.x < -30 || f.y > h + 30) { f.x = w + 20 + Math.random() * 60; f.y = -20 - Math.random() * h * 0.5; }
+      this.drawFloppy(f.x, f.y, f.hue, Math.sin(t * 8 + f.phase));
+    }
+    this.texture.needsUpdate = true;
+  }
+
+  private drawFloppy(x: number, y: number, label: string, flap: number) {
+    const c = this.c;
+    // wings
+    c.fillStyle = '#f2f2f2';
+    const wy = 6 * flap;
+    c.beginPath(); c.moveTo(x + 2, y + 6); c.lineTo(x - 10, y - 2 - wy); c.lineTo(x + 2, y + 10); c.fill();
+    c.beginPath(); c.moveTo(x + 18, y + 6); c.lineTo(x + 30, y - 2 - wy); c.lineTo(x + 18, y + 10); c.fill();
+    // disk body, shutter and label
+    c.fillStyle = '#2b2b30';
+    c.fillRect(x, y, 20, 20);
+    c.fillStyle = '#b9b9c2';
+    c.fillRect(x + 5, y, 10, 7);
+    c.fillStyle = '#2b2b30';
+    c.fillRect(x + 11, y + 1, 2, 5);
+    c.fillStyle = label;
+    c.fillRect(x + 3, y + 10, 14, 9);
+  }
 }

@@ -496,3 +496,29 @@
 .it-sq.on { color: #2f6fd6; }
 .it-sq:not(:disabled):active { background: linear-gradient(#cfcfcf, #bbbbbb 50%, #aaaaaa 51%, #cacaca); }
 .it-status { flex: 1; text-align: center; font-size: 10px; color: #333; }
+
+/* ---------- startup screen ---------- */
+.os-boot {
+  position: absolute;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  background: var(--dither);
+  transition: opacity 0.3s ease;
+}
+.os-boot.done { opacity: 0; }
+.os-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 28px 16px;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.os-welcome strong { font-size: 13px; }
+.os-progress { width: 180px; height: 10px; border: 1px solid var(--ink); }
+.os-progress div { height: 100%; width: 0; background: var(--ink); }
+.os-ext { position: absolute; left: 10px; bottom: 8px; display: flex; gap: 6px; }

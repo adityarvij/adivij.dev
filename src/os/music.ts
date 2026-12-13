@@ -1,4 +1,5 @@
 import { content } from '../content';
+import { setLevelSource, setNowPlaying } from './nowPlaying';
 
 type Track = (typeof content.music)[number] & { seconds?: number };
 
@@ -219,7 +220,28 @@ export function createMusicApp() {
     progress.hidden = true;
   }
 
+  // route the audio through an analyser so the desk lamp can pulse to the bass
+  let ctx: AudioContext | null = null;
+  function ensureAudioGraph() {
+    if (ctx) { void ctx.resume(); return; }
+    ctx = new AudioContext();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.75;
+    ctx.createMediaElementSource(audio).connect(analyser);
+    analyser.connect(ctx.destination);
+    const bins = new Uint8Array(analyser.frequencyBinCount);
+    setLevelSource(() => {
+      if (audio.paused) return 0;
+      analyser.getByteFrequencyData(bins);
+      let sum = 0;
+      for (let i = 1; i < 8; i++) sum += bins[i];
+      return sum / (7 * 255);
+    });
+  }
+
   function playTrack(t: Track) {
+    ensureAudioGraph();
     current = t;
     line1.textContent = t.title;
     line2.textContent = [t.artist, t.album].filter(Boolean).join(' — ');
@@ -253,6 +275,7 @@ export function createMusicApp() {
 
   const syncPlay = () => {
     const playing = !audio.paused;
+    setNowPlaying({ cover: current?.cover ?? null, playing });
     play.innerHTML = playing ? G.pause : G.play;
     play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
   };
@@ -277,10 +300,18 @@ export function createMusicApp() {
 
   return {
     element: root,
+    /** Bring the song with this cover to the middle of the cover flow (without playing it). */
+    select(cover: string) {
+      const i = visible().findIndex((t) => t.cover === cover);
+      if (i >= 0) { sel = i; render(); }
+    },
     stop() {
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
+      setLevelSource(() => 0);
+      setNowPlaying({ cover: null, playing: false });
+      void ctx?.close();
     },
   };
 }
