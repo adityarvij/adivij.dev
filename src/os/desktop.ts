@@ -353,13 +353,17 @@ export function createDesktop(opts: { onShutDown: () => void; width?: number; he
   const clock = el('span');
   const appIcon = el('span', 'os-appicon');
   appIcon.innerHTML = icon('hd', 16);
-  right.append(clock, appIcon);
+  // phones already show the time in their own status bar
+  const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 500;
+  right.append(...(phone ? [] : [clock]), appIcon);
   bar.append(menusEl, right);
-  const tickClock = () => {
-    clock.textContent = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  };
-  tickClock();
-  setInterval(tickClock, 15_000);
+  if (!phone) {
+    const tickClock = () => {
+      clock.textContent = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    };
+    tickClock();
+    setInterval(tickClock, 15_000);
+  }
 
   /* ---------------- desktop icons ---------------- */
   const deskIcon = (id: AppId, label: string, name: IconName, top: number): HTMLButtonElement => {
