@@ -31,8 +31,73 @@ export const content = {
     },
   ],
 
-  music: {
-    mine: [] as { title: string; src: string }[],
-    liked: [] as { title: string; embed: string }[],
-  },
+  /**
+   * Your own tracks. Put audio and cover files in public/music/ and list them here.
+   * Time is read from the audio file automatically.
+   */
+  music: [
+    {
+      title: 'So Many Tears',
+      artist: 'Nine Vicious',
+      album: 'For Nothing',
+      cover: '/music/for-nothing.jpg',
+      src: '/music/so-many-tears.mp3',
+    },
+    {
+      title: 'To Be Continued',
+      artist: 'Nine Vicious',
+      album: 'Sedition',
+      cover: '/music/sedition.jpg',
+      src: '/music/to-be-continued.mp3',
+    },
+    {
+      title: 'Electric Feel',
+      artist: 'Nine Vicious',
+      album: 'Emotions',
+      cover: '/music/electric-feel.jpg',
+      src: '/music/electric-feel.mp3',
+    },
+    {
+      title: 'Change',
+      artist: 'OhSxnta',
+      album: 'The Cure',
+      cover: '/music/the-cure.jpg',
+      src: '/music/change.mp3',
+    },
+    {
+      title: 'Better Off Alone 2',
+      artist: 'Izaya Tiji',
+      album: 'Better Off Alone 2 - Single',
+      cover: '/music/better-off-alone-2.jpg',
+      src: '/music/better-off-alone-2.mp3',
+    },
+    {
+      title: 'Bye Bye',
+      artist: 'Izaya Tiji',
+      album: 'Bye Bye - Single',
+      cover: '/music/bye-bye.jpg',
+      src: '/music/bye-bye.mp3',
+    },
+    {
+      title: 'Gourmet',
+      artist: 'Tezzus, Che & diamond*',
+      album: 'RichPhønks - Single',
+      cover: '/music/gourmet.jpg',
+      src: '/music/gourmet.mp3',
+    },
+    {
+      title: 'i kno u kno wat u did',
+      artist: 'bleood',
+      album: 'pain',
+      cover: '/music/pain.jpg',
+      src: '/music/i-kno-u-kno-wat-u-did.mp3',
+    },
+    {
+      title: "HEDIS N PELLES (feat. Pz')",
+      artist: 'diamond*',
+      album: 'BLING SLIME VØL 1: HØSTED BY DJ HØLIDAY',
+      cover: '/music/bling-slime-vol-1.jpg',
+      src: '/music/hedis-n-pelles.mp3',
+    },
+  ] as { title: string; artist: string; album: string; cover?: string; src: string }[],
 };

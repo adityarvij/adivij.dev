@@ -94,22 +94,6 @@ export function nightWindowTexture() {
   });
 }
 
-export function notebookTexture() {
-  return canvasTexture(300, 420, (c, w, h) => {
-    c.fillStyle = '#7a2f24';
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = '#e9e2cf';
-    c.fillRect(40, 60, w - 80, 110);
-    c.fillStyle = '#1b1b1b';
-    c.font = `26px ${FONT}`;
-    c.fillText('PROJECTS', 58, 105);
-    c.font = `15px ${FONT}`;
-    c.fillText('AV-001 — AV-004', 58, 140);
-    c.fillStyle = '#b8402e';
-    c.fillRect(0, h - 40, w, 8);
-  });
-}
-
 export function stickyTexture(text: string) {
   return canvasTexture(128, 128, (c, w, h) => {
     c.fillStyle = '#f3d65a';
@@ -117,24 +101,6 @@ export function stickyTexture(text: string) {
     c.fillStyle = '#3a3320';
     c.font = `18px ${FONT}`;
     text.split('\n').forEach((l, i) => c.fillText(l, 12, 34 + i * 24));
-  });
-}
-
-export function cdCoverTexture(a: string, b: string, title: string) {
-  return canvasTexture(256, 256, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, a);
-    g.addColorStop(1, b);
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = 'rgba(255,255,255,0.25)';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.arc(w * 0.62, h * 0.42, 60, 0, Math.PI * 2);
-    c.stroke();
-    c.fillStyle = '#f2ecdc';
-    c.font = `22px ${FONT}`;
-    c.fillText(title, 18, h - 22);
   });
 }
 
