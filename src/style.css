@@ -51,3 +51,22 @@ html, body {
   cursor: pointer;
 }
 #back:hover, #back:focus-visible { color: var(--ink); outline: none; }
+
+/* always one click from the resume, from the very first frame */
+#resume-link {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 11;
+  font-size: 14px;
+  color: var(--dim);
+  text-decoration: none;
+  padding: 4px 0;
+}
+#resume-link:hover, #resume-link:focus-visible { color: var(--ink); outline: none; }
+/* the 2D desktop has its own resume icon and menu item */
+html[data-mode='2d'] #resume-link { display: none; }
+
+/* 2D version: the desktop fills the window */
+#flat { position: fixed; inset: 0; background: #000; overflow: hidden; }
+#flat .os { position: absolute; transform-origin: 0 0; }

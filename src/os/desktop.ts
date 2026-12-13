@@ -2,10 +2,11 @@ import './os.css';
 import { content } from '../content';
 import { icon, type IconName } from './icons';
 import { createMusicApp } from './music';
+import { hasBooted, showBoot } from './boot';
 
+/** Size of the desktop on the Mac's screen. The 2D version may use another size. */
 export const SCREEN_PX = { w: 640, h: 480 };
 const MENU_H = 21;
-const DESK_H = SCREEN_PX.h - MENU_H;
 
 type AppId = 'hd' | 'trash' | 'resume' | 'projects' | 'music' | 'contact';
 type MenuItem = '-' | { label: string; action?: () => void; disabled?: boolean | (() => boolean); checked?: boolean };
@@ -30,16 +31,11 @@ function link(text: string, href: string) {
   return a;
 }
 
-/** The desktop is scaled by CSS3D: convert on-screen pixels to desktop pixels. */
-function screenScale(root: HTMLElement) {
-  return root.getBoundingClientRect().width / SCREEN_PX.w || 1;
-}
-
 /** Drag helper with pointer capture, reporting deltas in desktop pixels. */
-function onDrag(handle: HTMLElement, root: HTMLElement, start: () => (dx: number, dy: number) => void) {
+function onDrag(handle: HTMLElement, scaleOf: () => number, start: () => (dx: number, dy: number) => void) {
   handle.addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('button')) return;
-    const scale = screenScale(root);
+    const scale = scaleOf();
     const x0 = e.clientX, y0 = e.clientY;
     const apply = start();
     handle.setPointerCapture(e.pointerId);
@@ -54,8 +50,14 @@ function onDrag(handle: HTMLElement, root: HTMLElement, start: () => (dx: number
 }
 
 /** A System 7-style desktop: menu bar with dropdowns, desktop icons, and Finder-like windows. */
-export function createDesktop(opts: { onShutDown: () => void }) {
+export function createDesktop(opts: { onShutDown: () => void; width?: number; height?: number }) {
   const root = el('div', 'os');
+  const dims = { w: opts.width ?? SCREEN_PX.w, h: opts.height ?? SCREEN_PX.h };
+  const deskH = () => dims.h - MENU_H;
+  const applySize = () => { root.style.width = `${dims.w}px`; root.style.height = `${dims.h}px`; };
+  applySize();
+  // the desktop is scaled (CSS3D or CSS transform): convert on-screen pixels to desktop pixels
+  const scaleOf = () => root.getBoundingClientRect().width / dims.w || 1;
   const desk = el('div', 'os-desk');
 
   /* ---------------- windows ---------------- */
@@ -93,8 +95,9 @@ export function createDesktop(opts: { onShutDown: () => void }) {
       return activate(existing);
     }
 
-    const x = Math.max(4, Math.min(20 + cascade * 20, SCREEN_PX.w - size.w - 96));
-    const y = Math.max(4, Math.min(12 + cascade * 18, DESK_H - size.h - 8));
+    size = { w: Math.min(size.w, dims.w - 8), h: Math.min(size.h, deskH() - 8) };
+    const x = Math.max(4, Math.min(20 + cascade * 20, dims.w - size.w - 96));
+    const y = Math.max(4, Math.min(12 + cascade * 18, deskH() - size.h - 8));
     cascade = (cascade + 1) % 6;
 
     const win = el('div', opts.variant === 'metal' ? 'os-win metal' : 'os-win');
@@ -116,7 +119,7 @@ export function createDesktop(opts: { onShutDown: () => void }) {
       if (saved) { [s.left, s.top, s.width, s.height] = saved; saved = null; }
       else {
         saved = [s.left, s.top, s.width, s.height];
-        Object.assign(s, { left: '4px', top: '4px', width: `${SCREEN_PX.w - 92}px`, height: `${DESK_H - 10}px` });
+        Object.assign(s, { left: '4px', top: '4px', width: `${Math.max(160, dims.w - 92)}px`, height: `${deskH() - 10}px` });
       }
     });
     const shade = button('os-box shade');
@@ -142,18 +145,18 @@ export function createDesktop(opts: { onShutDown: () => void }) {
     }
 
     win.addEventListener('pointerdown', () => activate(win));
-    onDrag(tb, root, () => {
+    onDrag(tb, scaleOf, () => {
       const left = win.offsetLeft, top = win.offsetTop;
       return (dx, dy) => {
-        win.style.left = `${Math.max(40 - win.offsetWidth, Math.min(SCREEN_PX.w - 40, left + dx))}px`;
-        win.style.top = `${Math.max(0, Math.min(DESK_H - 19, top + dy))}px`;
+        win.style.left = `${Math.max(40 - win.offsetWidth, Math.min(dims.w - 40, left + dx))}px`;
+        win.style.top = `${Math.max(0, Math.min(deskH() - 19, top + dy))}px`;
       };
     });
-    onDrag(grow, root, () => {
+    onDrag(grow, scaleOf, () => {
       const w = win.offsetWidth, h = win.offsetHeight;
       return (dx, dy) => {
-        win.style.width = `${Math.max(160, Math.min(SCREEN_PX.w - win.offsetLeft, w + dx))}px`;
-        win.style.height = `${Math.max(100, Math.min(DESK_H - win.offsetTop, h + dy))}px`;
+        win.style.width = `${Math.max(160, Math.min(dims.w - win.offsetLeft, w + dx))}px`;
+        win.style.height = `${Math.max(100, Math.min(deskH() - win.offsetTop, h + dy))}px`;
       };
     });
 
@@ -182,6 +185,8 @@ export function createDesktop(opts: { onShutDown: () => void }) {
     music: 'note',
     contact: 'card',
   };
+
+  let musicApp: ReturnType<typeof createMusicApp> | null = null;
 
   const apps: Record<AppId, () => void> = {
     hd() {
@@ -212,8 +217,13 @@ export function createDesktop(opts: { onShutDown: () => void }) {
     },
 
     music() {
+      if (windows.has('music')) return openWindow('music', '', el('div'), { w: 0, h: 0 });
       const app = createMusicApp();
-      openWindow('music', 'music', app.element, { w: 600, h: 430 }, undefined, { variant: 'metal', onClose: app.stop });
+      musicApp = app;
+      openWindow('music', 'music', app.element, { w: 600, h: 430 }, undefined, {
+        variant: 'metal',
+        onClose: () => { app.stop(); musicApp = null; },
+      });
     },
 
     contact() {
@@ -288,7 +298,7 @@ export function createDesktop(opts: { onShutDown: () => void }) {
     {
       title: 'Special',
       items: [{ label: 'Clean Up Desktop', disabled: true }, { label: 'Empty Trash', disabled: true }, '-',
-        { label: 'Restart', action: closeAll }, { label: 'Shut Down', action: () => { closeAll(); opts.onShutDown(); } }],
+        { label: 'Restart', action: () => { closeAll(); showBoot(root); } }, { label: 'Shut Down', action: () => { closeAll(); opts.onShutDown(); } }],
     },
   ];
 
@@ -352,7 +362,7 @@ export function createDesktop(opts: { onShutDown: () => void }) {
   setInterval(tickClock, 15_000);
 
   /* ---------------- desktop icons ---------------- */
-  const deskIcon = (id: AppId, label: string, name: IconName, top: number) => {
+  const deskIcon = (id: AppId, label: string, name: IconName, top: number): HTMLButtonElement => {
     const b = button('os-icon');
     b.innerHTML = icon(name);
     b.append(el('span', '', label));
@@ -360,12 +370,33 @@ export function createDesktop(opts: { onShutDown: () => void }) {
     b.style.top = `${top}px`;
     b.addEventListener('click', () => apps[id]());
     desk.append(b);
+    return b;
   };
   deskIcon('hd', 'Macintosh HD', 'hd', 6);
   (Object.keys(appIcons) as (keyof typeof appIcons)[]).forEach((id, i) => deskIcon(id, id, appIcons[id], 62 + i * 56));
-  deskIcon('trash', 'Trash', 'trash', DESK_H - 56);
+  const trashIcon = deskIcon('trash', 'Trash', 'trash', deskH() - 56);
 
   root.append(desk, bar);
 
-  return { element: root, open: (app: AppId) => apps[app](), closeMenu };
+  return {
+    element: root,
+    closeMenu,
+    closeAll,
+    /** Open an app; for music, optionally show the album with this cover first. */
+    open(app: AppId, arg?: { cover?: string }) {
+      apps[app]();
+      if (app === 'music' && arg?.cover) musicApp?.select(arg.cover);
+    },
+    /** Show the startup screen, unless it has played before (or `force`). */
+    boot(force = false) {
+      if (force || !hasBooted()) showBoot(root);
+    },
+    /** Change the desktop's size (used by the 2D version on resize). */
+    resize(w: number, h: number) {
+      dims.w = w;
+      dims.h = h;
+      applySize();
+      trashIcon.style.top = `${deskH() - 56}px`;
+    },
+  };
 }

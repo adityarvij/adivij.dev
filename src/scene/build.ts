@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as T from './textures';
+import { musicLevel, onNowPlaying } from '../os/nowPlaying';
 
 /** Height of the desk's top surface, in metres. */
 export const DESK_Y = 0.77;
@@ -104,6 +105,9 @@ export function buildScene() {
   /* ---------- Computer: a big beige all-in-one (LC 575-style, 14" CRT) ---------- */
   const beige = std(BEIGE, 0.6);
   const screenTex = T.desktopTexture();
+  const saver = new T.Screensaver();
+  const screenMat = new THREE.MeshBasicMaterial({ map: screenTex, color: new THREE.Color(1.15, 1.15, 1.15) });
+  let saverOn = false;
 
   const MAC = { w: 0.33, h: 0.41, d: 0.42, lift: 0.01 };
   const SCREEN_Y = MAC.lift + 0.235; // centre of the CRT above the desk
@@ -148,10 +152,7 @@ export function buildScene() {
       const nx = sp.getX(i) / (sw / 2), ny = sp.getY(i) / (sh / 2);
       sp.setZ(i, 0.007 * (1 - nx * nx * 0.6) * (1 - ny * ny * 0.6));
     }
-    const screen = new THREE.Mesh(
-      screenGeo,
-      new THREE.MeshBasicMaterial({ map: screenTex, color: new THREE.Color(1.15, 1.15, 1.15) }),
-    );
+    const screen = new THREE.Mesh(screenGeo, screenMat);
     screen.position.set(0, SCREEN_Y, FRONT + 0.0012);
     screen.name = 'screen';
     monitor.add(screen);
@@ -179,10 +180,6 @@ export function buildScene() {
     slot.position.set(0, CHIN_Y, FRONT + 0.001);
     monitor.add(slot);
 
-    const sticky = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.055), std('#ffffff', 0.9, { map: T.stickyTexture('call\nmom!') }));
-    sticky.position.set(0.135, SCREEN_Y + 0.13, FRONT + 0.0015);
-    sticky.rotation.z = -0.12;
-    monitor.add(sticky);
   }
   scene.add(monitor);
 
@@ -293,21 +290,32 @@ export function buildScene() {
   }
   scene.add(resume);
 
-  // CD cases wearing real album covers from public/music (decor)
+  // CD cases wearing real album covers from public/music. Clicking a stack opens the music app.
   const coverLoader = new THREE.TextureLoader();
+  const coverCache = new Map<string, THREE.Texture>();
+  const coverTex = (url: string) => {
+    let tex = coverCache.get(url);
+    if (!tex) {
+      tex = coverLoader.load(url);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      coverCache.set(url, tex);
+    }
+    return tex;
+  };
+  const coverUrl = (name: string) => `/music/${name}.jpg`;
   const cdStack = (covers: string[], x: number, z: number, rotY: number) => {
     const g = new THREE.Group();
     g.position.set(x, DESK_Y, z);
     g.rotation.y = rotY;
     const plastic = std('#1a1a1c', 0.3);
     const jitter = [[0, 0, 0], [0.006, -0.004, -0.12], [-0.004, 0.005, 0.09], [0.005, 0.002, -0.06]];
+    let topMat!: THREE.MeshStandardMaterial;
     covers.forEach((name, i) => {
-      const tex = coverLoader.load(`/music/${name}.jpg`);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
       const cd = new THREE.Group();
       cd.add(box(0.142, 0.01, 0.125, plastic));
-      const cover = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.12), std('#ffffff', 0.35, { map: tex }));
+      const mat = std('#ffffff', 0.35, { map: coverTex(coverUrl(name)) });
+      const cover = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.12), mat);
       cover.rotation.x = -Math.PI / 2;
       cover.position.set(0.008, 0.0052, 0); // the spine sits on the left
       cd.add(cover);
@@ -315,14 +323,48 @@ export function buildScene() {
       cd.position.set(jx, 0.005 + i * 0.0102, jz);
       cd.rotation.y = jr;
       g.add(cd);
+      topMat = mat;
     });
     scene.add(g);
-    return g;
+    const defaultTop = coverUrl(covers[covers.length - 1]);
+    const stack = {
+      group: g,
+      top: defaultTop,
+      /** Swap the top cover (null puts the original back). */
+      setTop(url: string | null) {
+        stack.top = url ?? defaultTop;
+        topMat.map = coverTex(stack.top);
+        topMat.needsUpdate = true;
+      },
+    };
+    return stack;
   };
-  // left of the Mac, where the notebook used to be
-  cdStack(['gourmet', 'the-cure', 'sedition', 'slime-season'], -0.4, -0.15, 0.25);
-  // right side of the desk
-  cdStack(['pain', 'electric-feel'], 0.63, -0.17, 0.3);
+  // left of the Mac, where the notebook used to be; its top CD follows what's playing
+  const leftStack = cdStack(['gourmet', 'the-cure', 'sedition', 'slime-season'], -0.4, -0.15, 0.25);
+  const rightStack = cdStack(['pain', 'electric-feel'], 0.63, -0.17, 0.3);
+  onNowPlaying((np) => leftStack.setTop(np.cover));
+
+  // glow-in-the-dark stars on the wall, only visible with the lamp off
+  const starPositions: number[] = [];
+  {
+    let seed = 9;
+    const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let i = 0; i < 26; i++) starPositions.push(-0.35 + r() * 1.5, 1.25 + r() * 0.75, -0.495);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+  const starMat = new THREE.PointsMaterial({
+    map: T.starSprite(),
+    color: new THREE.Color(0.75, 1.3, 0.95),
+    size: 0.018,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const stars = new THREE.Points(starGeo, starMat);
+  stars.raycast = () => {}; // never block clicks
+  scene.add(stars);
 
   // MIDI keyboard: Adi's own tracks
   const midi = new THREE.Group();
@@ -483,10 +525,43 @@ export function buildScene() {
     paintBulb();
   }, (on) => { lampHovered = on; paintBulb(); });
 
+  // lamp pulses gently to the bass of whatever's playing; stars fade in when it's off
+  let level = 0;
+  animated.push(() => {
+    level += (musicLevel() - level) * 0.35;
+    const k = lampOn ? 1 + level * 0.7 : 0;
+    lampLight.intensity = lampLevels.spot * k;
+    lampFill.intensity = lampLevels.fill * k;
+    shadeInnerMat.emissiveIntensity = lampOn ? 0.35 * (1 + level) : 0;
+    starMat.opacity += ((lampOn ? 0 : 0.9) - starMat.opacity) * 0.04;
+    stars.visible = starMat.opacity > 0.01;
+  });
+
+  // CD stacks: open the music app on the album on top
+  for (const [id, stack] of [['cds-left', leftStack], ['cds-right', rightStack]] as const) {
+    register(id, '', 'CDs', 'Opens the music app', stack.group, undefined, () =>
+      dispatchEvent(new CustomEvent('desk:music', { detail: { cover: stack.top } })),
+    );
+  }
+
+  // screensaver: swaps the Mac's still desktop picture for an animation
+  let lastT = 0;
+  animated.push((t) => {
+    const dt = Math.min(0.1, t - lastT);
+    lastT = t;
+    if (saverOn) saver.update(dt);
+  });
+  const setScreensaver = (on: boolean) => {
+    if (on === saverOn) return;
+    saverOn = on;
+    screenMat.map = on ? saver.texture : screenTex;
+    screenMat.needsUpdate = true;
+  };
+
   const tick = (t: number) => animated.forEach((fn) => fn(t));
 
   // the live HTML desktop sits just in front of the bulged glass
   const screen = { center: screenCenter.clone().add(new THREE.Vector3(0, 0, 0.009)), width: SCREEN_W, height: SCREEN_H };
 
-  return { scene, interactives, tick, screen };
+  return { scene, interactives, tick, screen, setScreensaver };
 }
