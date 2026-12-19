@@ -282,3 +282,73 @@ export class Screensaver {
     c.fillRect(x + 3, y + 10, 14, 9);
   }
 }
+
+/** Vintage, distressed lettering matching the reference mug. */
+export function mugLabelTexture() {
+  return canvasTexture(1024, 1024, (c, w, h) => {
+    const ceramic = '#f8f8f5';
+    c.fillStyle = ceramic;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#161616';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+
+    // Condensed block lettering, with a slight arch across the top line.
+    const heading = "WORLD’S";
+    c.font = '900 166px Impact, "Arial Black", sans-serif';
+    const advances = [...heading].map((letter) => c.measureText(letter).width);
+    const width = advances.reduce((a, b) => a + b, 0);
+    c.save();
+    c.translate(w / 2, 220);
+    c.scale(810 / width, 1);
+    let x = -width / 2;
+    [...heading].forEach((letter, i) => {
+      const center = x + advances[i] / 2;
+      const offset = center / width;
+      c.save();
+      c.translate(center, 80 * offset * offset);
+      c.rotate(offset * 0.2);
+      c.fillText(letter, 0, 0);
+      c.restore();
+      x += advances[i];
+    });
+    c.restore();
+
+    c.font = 'bold 72px Georgia, serif';
+    c.fillText('★ ★ ★', w / 2, 355);
+    // The middle word is reversed out of a slightly slanted black banner.
+    c.save();
+    c.translate(w / 2, 485);
+    c.transform(1, -0.045, 0, 1, 0, 0);
+    c.fillRect(-430, -95, 860, 190);
+    c.fillStyle = ceramic;
+    c.font = '900 145px Impact, "Arial Black", sans-serif';
+    c.fillText('GREATEST', 0, 5, 810);
+    c.restore();
+
+    c.fillStyle = '#161616';
+    c.font = '900 245px Impact, "Arial Black", sans-serif';
+    c.fillText('DAD', w / 2, 730, 560);
+    for (const side of [-1, 1]) {
+      c.save();
+      c.translate(w / 2 + side * 370, 735);
+      c.rotate(-side * 0.12);
+      c.fillRect(-75, -12, 150, 10);
+      c.fillRect(-75, 7, 150, 5);
+      c.restore();
+    }
+
+    // Small chips in the ink give the same worn screen-print finish.
+    const random = rng(83);
+    for (let i = 0; i < 2100; i++) {
+      const px = Math.floor(60 + random() * 904);
+      const py = Math.floor(130 + random() * 730);
+      const pixel = c.getImageData(px, py, 1, 1).data;
+      c.fillStyle = pixel[0] < 100 ? ceramic : '#161616';
+      // Keep wear inside printed regions, including the reversed lettering.
+      if (pixel[0] < 100 || (py > 420 && py < 545 && px > 100 && px < 924)) {
+        c.fillRect(px, py, 1 + random() * 4, 1 + random() * 6);
+      }
+    }
+  });
+}

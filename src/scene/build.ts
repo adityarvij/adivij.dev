@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as T from './textures';
+import { playNote } from '../os/piano';
 import { musicLevel, onNowPlaying } from '../os/nowPlaying';
 
 /** Height of the desk's top surface, in metres. */
@@ -366,7 +367,7 @@ export function buildScene() {
   stars.raycast = () => {}; // never block clicks
   scene.add(stars);
 
-  // MIDI keyboard: Adi's own tracks
+  // Playable two-octave MIDI keyboard
   const midi = new THREE.Group();
   midi.position.set(-0.47, DESK_Y, 0.18);
   midi.rotation.y = 0.12;
@@ -377,13 +378,27 @@ export function buildScene() {
     const white = std('#efece4', 0.4);
     const black = std('#111', 0.4);
     const wCount = 14, wW = 0.0195, x0 = -((wCount - 1) * wW) / 2;
+    const semitones = [0, 2, 4, 5, 7, 9, 11];
+    const makePlayable = (key: THREE.Mesh, note: number) => {
+      const restY = key.position.y;
+      let pressedUntil = 0;
+      key.userData.playNote = () => {
+        playNote(note);
+        pressedUntil = performance.now() + 180;
+      };
+      animated.push(() => {
+        key.position.y = restY - (performance.now() < pressedUntil ? 0.004 : 0);
+      });
+    };
     for (let i = 0; i < wCount; i++) {
       const k = box(0.018, 0.008, 0.066, white);
       k.position.set(x0 + i * wW, 0.033, 0.022);
+      makePlayable(k, 60 + Math.floor(i / 7) * 12 + semitones[i % 7]);
       midi.add(k);
       if ([0, 1, 3, 4, 5].includes(i % 7) && i < wCount - 1) {
         const bk = box(0.011, 0.01, 0.04, black);
         bk.position.set(x0 + (i + 0.5) * wW, 0.037, 0.008);
+        makePlayable(bk, 61 + Math.floor(i / 7) * 12 + semitones[i % 7]);
         midi.add(bk);
       }
     }
@@ -423,10 +438,19 @@ export function buildScene() {
 
   // Mug (decor)
   {
-    const mugMat = std('#b8402e', 0.5);
-    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.095, 24, 1, true), mugMat);
+    const mugMat = std('#f8f8f5', 0.22);
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.095, 64, 1, true), mugMat);
     mugMat.side = THREE.DoubleSide;
     mug.position.set(0.33, DESK_Y + 0.0475, -0.27);
+    const label = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0394, 0.0369, 0.06, 32, 1, true, -0.95, 1.9),
+      std('#ffffff', 0.3, { map: T.mugLabelTexture() }),
+    );
+    mug.add(label);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0388, 0.0018, 12, 64), mugMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.047;
+    mug.add(rim);
     const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.038, 24), std('#1d0f07', 0.2));
     coffee.rotation.x = -Math.PI / 2;
     coffee.position.y = 0.035;
@@ -435,9 +459,10 @@ export function buildScene() {
     bottom.rotation.x = Math.PI / 2;
     bottom.position.y = -0.047;
     mug.add(bottom);
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 16, Math.PI), mugMat);
-    handle.rotation.z = -Math.PI / 2;
-    handle.position.x = 0.04;
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 16, 40, Math.PI), mugMat);
+    handle.rotation.z = Math.PI / 2;
+    handle.scale.x = 1.35;
+    handle.position.x = -0.037;
     mug.add(handle);
     scene.add(mug);
   }
@@ -530,6 +555,8 @@ export function buildScene() {
     position: paperCenter.clone().add(new THREE.Vector3(0, 0.4, 0.07)),
     target: paperCenter.clone(),
   });
+
+  register('midi', '', 'Keyboard', 'Click the keys to play notes', midi);
 
   // Lamp: click toggles the light, no camera move
   let lampOn = true;
