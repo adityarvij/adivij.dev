@@ -109,7 +109,7 @@ function setHighlight(item: Interactive | null, on: boolean) {
   });
 }
 
-function pick(): { item: Interactive | null; link: string | null } {
+function pick(): { item: Interactive | null; link: string | null; playNote?: () => void } {
   raycaster.setFromCamera(ndc, camera);
   const hit = raycaster.intersectObjects(scene.children, true)[0];
   let item: Interactive | null = null;
@@ -121,7 +121,7 @@ function pick(): { item: Interactive | null; link: string | null } {
   if (hit?.uv && focused?.id === 'resume' && hit.object.name === 'resume-top' && hit.face?.materialIndex === 2) {
     link = resumeLinkAt(hit.uv.x, hit.uv.y);
   }
-  return { item, link };
+  return { item, link, playNote: hit?.object.userData.playNote };
 }
 
 function focus(item: Interactive) {
@@ -143,9 +143,14 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   pointer.copy(ndc);
 });
 renderer.domElement.addEventListener('pointerleave', () => ndc.set(-10, -10));
-renderer.domElement.addEventListener('click', () => {
-  const { item, link } = pick();
-  if (link) openLink(link);
+renderer.domElement.addEventListener('click', (e) => {
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  const { item, link, playNote } = pick();
+  if (playNote) {
+    playNote();
+    if (item && item !== focused) focus(item);
+  }
+  else if (link) openLink(link);
   else if (item?.onClick) item.onClick();
   else if (item && item !== focused) focus(item);
   else if (!item) back();
@@ -176,7 +181,7 @@ function updateHover() {
     setHighlight(glow, true);
     hovered = glow;
   }
-  renderer.domElement.style.cursor = glow || link ? 'pointer' : '';
+  renderer.domElement.style.cursor = glow || link || item?.id === 'midi' ? 'pointer' : '';
 }
 
 /* ---------- Loop (paused while the tab is hidden) ---------- */
