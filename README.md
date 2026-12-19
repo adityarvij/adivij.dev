@@ -1,1 +1,1 @@
-adivij.dev
+https://adivij.dev
